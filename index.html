@@ -80,6 +80,19 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .body{font-size:14px;line-height:1.6;color:#2a3a3e}
 .sub{font-size:12px;color:#6a7a80;margin:6px 0 10px;line-height:1.5}
 .sub.center{text-align:center}
+
+/* tutorial */
+#coach{display:none;position:absolute;inset:0;z-index:42;pointer-events:none}
+#coach.on{display:block}
+#coachTip{pointer-events:auto;position:absolute;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));background:#0c3b3a;color:#f4f1e8;border-radius:16px;padding:12px 14px 10px;box-shadow:0 8px 24px rgba(0,0,0,.28);border:1px solid rgba(233,196,106,.5)}
+#tutSkip{pointer-events:auto;display:block;width:100%;margin-top:6px;padding:6px;font-size:12px;font-weight:700;color:rgba(244,241,232,.7);background:transparent;box-shadow:none;text-align:center}
+#coachText{font-size:14px;line-height:1.55;font-weight:600}
+#coachNext{margin-top:10px}
+#game.tut-on #main{padding-bottom:230px}
+.tut-hl{position:relative;z-index:3;box-shadow:0 0 0 3px #e9c46a,0 0 16px rgba(233,196,106,.45);border-radius:16px;animation:tuthl 1.4s ease-in-out infinite}
+@keyframes tuthl{50%{box-shadow:0 0 0 6px #e9c46a,0 0 22px rgba(233,196,106,.55)}}
+.tut-dim{opacity:.38;pointer-events:none;filter:grayscale(.12)}
+#nav.tut-lock button{opacity:.35;pointer-events:none}
 #intro .namelab{display:block;margin:16px 0 6px;font-size:13px;font-weight:800;letter-spacing:1px;opacity:.9}
 #intro .pname{width:100%;padding:14px 16px;border-radius:14px;border:2px solid rgba(244,241,232,.35);background:rgba(244,241,232,.12);color:#f4f1e8;font-size:18px;font-weight:800;outline:none;-webkit-user-select:text;user-select:text}
 #intro .pname:focus{border-color:#e9c46a;background:rgba(244,241,232,.18)}
@@ -164,6 +177,19 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 @keyframes fly{0%{opacity:0;transform:translateY(10px)}15%{opacity:1}100%{opacity:0;transform:translateY(-60px)}}
 
 .center{text-align:center}
+
+/* tutorial */
+#coach{display:none;position:absolute;inset:0;z-index:42;pointer-events:none}
+#coach.on{display:block}
+#coachTip{pointer-events:auto;position:absolute;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));background:#0c3b3a;color:#f4f1e8;border-radius:16px;padding:12px 14px 10px;box-shadow:0 8px 24px rgba(0,0,0,.28);border:1px solid rgba(233,196,106,.5)}
+#tutSkip{pointer-events:auto;display:block;width:100%;margin-top:6px;padding:6px;font-size:12px;font-weight:700;color:rgba(244,241,232,.7);background:transparent;box-shadow:none;text-align:center}
+#coachText{font-size:14px;line-height:1.55;font-weight:600}
+#coachNext{margin-top:10px}
+#game.tut-on #main{padding-bottom:230px}
+.tut-hl{position:relative;z-index:3;box-shadow:0 0 0 3px #e9c46a,0 0 16px rgba(233,196,106,.45);border-radius:16px;animation:tuthl 1.4s ease-in-out infinite}
+@keyframes tuthl{50%{box-shadow:0 0 0 6px #e9c46a,0 0 22px rgba(233,196,106,.55)}}
+.tut-dim{opacity:.38;pointer-events:none;filter:grayscale(.12)}
+#nav.tut-lock button{opacity:.35;pointer-events:none}
 </style>
 </head>
 <body>
@@ -212,6 +238,13 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
     <div id="sheet"></div>
     <div id="floats"></div>
     <div id="toast" class="toast"></div>
+    <div id="coach">
+      <div id="coachTip">
+        <p id="coachText"></p>
+        <button type="button" class="btn primary" id="coachNext">下一步</button>
+        <button type="button" id="tutSkip">跳过教程</button>
+      </div>
+    </div>
   </div>
 
   <!-- Ending -->

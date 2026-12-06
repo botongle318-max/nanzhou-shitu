@@ -48,7 +48,8 @@ function newGame(){
     eventIndex:0,
     windowStage:null,
     windowData:null,
-    tutorialStep:0,
+    tut:'on',
+    tutStep:1,
     log:[],
     ending:null,
     seasonActions:0
@@ -65,7 +66,11 @@ function load(){
     if(!raw) return null;
     const d=JSON.parse(raw);
     if(!d||!d.ver) return null;
-    S=d; return S;
+    S=d;
+    // 旧存档无 tut 字段：视为已过开局，不强制拉回教程
+    if(S.tut==null){ S.tut='done'; S.tutStep=0; }
+    if(S.tut==='on' && S.tutStep===8) S.tutStep=7;
+    return S;
   }catch(e){ return null; }
 }
 function clearSave(){ try{ localStorage.removeItem(SAVE_KEY);}catch(e){} }
@@ -74,6 +79,109 @@ function climate(){ return NS.CLIMATE[S.climate]||NS.CLIMATE.renqing; }
 function post(){ return NS.POSTS[S.post]; }
 function yearLabel(){ return NS.TURN_LABELS[S.turn]||('第'+S.turn+'季'); }
 function pname(){ return (S&&S.name)||'顾临川'; }
+
+function inTut(){ return !!(S && S.tut==='on'); }
+
+function hideCoach(){
+  const c=$('#coach'); if(c) c.classList.remove('on');
+  $$('.tut-hl').forEach(e=>e.classList.remove('tut-hl'));
+  $$('.tut-dim').forEach(e=>e.classList.remove('tut-dim'));
+  const nav=$('#nav'); if(nav) nav.classList.remove('tut-lock');
+  const g=$('#game'); if(g) g.classList.remove('tut-on');
+}
+
+function finishTut(how){
+  if(S){ S.tut=how||'done'; S.tutStep=0; }
+  hideCoach();
+  save();
+}
+
+function skipTut(){
+  NSAudio.click();
+  finishTut('skipped');
+  closeSheet();
+  if(!S) return;
+  if(S.phase==='brief') showBrief();
+  else if(S.phase==='window') renderWindow();
+  else if(S.actStep==='social' || S.phase==='act') renderAct();
+  else showBrief();
+}
+
+function showCoach(text, opts){
+  opts=opts||{};
+  const ts=$('#toast'); if(ts) ts.classList.remove('on');
+  const c=$('#coach'); if(!c) return;
+  c.classList.add('on');
+  const g=$('#game'); if(g) g.classList.add('tut-on');
+  const tx=$('#coachText'); if(tx) tx.innerHTML=text;
+  const btn=$('#coachNext');
+  if(btn){
+    if(opts.next){
+      btn.style.display='block';
+      btn.textContent=opts.nextLabel||'下一步';
+      btn.onclick=()=>{ NSAudio.click(); opts.next(); };
+    } else {
+      btn.style.display='none';
+      btn.onclick=null;
+    }
+  }
+  const sk=$('#tutSkip'); if(sk) sk.onclick=skipTut;
+  $$('.tut-hl').forEach(e=>e.classList.remove('tut-hl'));
+  $$('.tut-dim').forEach(e=>e.classList.remove('tut-dim'));
+  (opts.dim||[]).forEach(sel=> $$(sel).forEach(e=>e.classList.add('tut-dim')) );
+  (opts.hl||[]).forEach(sel=> $$(sel).forEach(e=>{ e.classList.add('tut-hl'); e.classList.remove('tut-dim'); }) );
+  const nav=$('#nav');
+  if(nav) nav.classList.toggle('tut-lock', opts.lockNav!==false);
+  const first=opts.hl && opts.hl.length ? $(opts.hl[0]) : null;
+  if(first && first.scrollIntoView){
+    setTimeout(()=>first.scrollIntoView({block:'center', behavior:'smooth'}), 40);
+  }
+}
+
+function runTutorial(){
+  if(!inTut()){ hideCoach(); return; }
+  const step=S.tutStep||1;
+  if(step===1){
+    showCoach('先看本季任务和五项指标。<br>经济、民生、稳定、环保、党建会互相打架：保增长可能压到环保，抓整治也可能短期掉经济。', {
+      next:()=>{ S.tutStep=2; save(); runTutorial(); },
+      hl:['#tutTask','#tutInds']
+    });
+  } else if(step===2){
+    showCoach('看完后，点这里开始做事。', { hl:['#btnStartAct'] });
+  } else if(step===3){
+    showCoach('花精力和财力，上一个项目。点这个立项。', {
+      hl:['#tutProj'],
+      dim:['#btnEv','.proj']
+    });
+  } else if(step===4){
+    showCoach('项目已立项。点这里去处理本季事件。', { hl:['#btnEv'], dim:['.proj'] });
+  } else if(step===5){
+    showCoach('遇到事要做选择。不同选择会影响指标和关系。点一个选项。', { hl:['#main .choice'] });
+  } else if(step===6){
+    showCoach('再试一次人情往来。点「去人情」。', { hl:['#goRen'], dim:['#goBan','#btnEnd'] });
+  } else if(step===7){
+    showCoach('陆衡是县委书记，开局是你的搭档。点他，试一次拜访或请托。', {
+      hl:['.npc[data-id="lu"]'],
+      dim:['.npc','.npclist + .card']
+    });
+  } else if(step===8){
+    showCoach('点「得体拜访」或「提出请托」。结果看当下风气和对方性格，走人情可能积下把柄。', {
+      hl:['#sheet .choice[data-a="1"]','#sheet .choice[data-a="2"]'],
+      dim:['#sheet .choice[data-a="3"]','#sheet .choice[data-a="0"]']
+    });
+  } else if(step===9){
+    showCoach('换届时要过推荐、考察、票决和人大。没过不一定出局，也可能平调或留任。<br><br>每半年一轮。把事做成、过考察，争取从县长走到市委书记。', {
+      nextLabel:'开始上任',
+      next:()=>{
+        finishTut('done');
+        toast('教程结束，本季可以继续做事。','ok');
+        showRenqing();
+      }
+    });
+  } else {
+    hideCoach();
+  }
+}
 
 function addLog(msg){ S.log.unshift({t:S.turn, msg}); if(S.log.length>40) S.log.pop(); }
 
@@ -240,6 +348,7 @@ function pickEvents(count){
   // tutorial force
   if(S.turn===1) out[0]='petition';
   if(S.turn===2 && !out.includes('invest')) out[1]='invest';
+  if(inTut()) return out.slice(0,1);
   return out;
 }
 
@@ -279,6 +388,7 @@ function doProject(pid){
   NSAudio.ok();
   floatNotes(notes);
   toast(p.name+'已立项','ok');
+  if(inTut() && S.tutStep===3){ S.tutStep=4; save(); }
   renderAct();
 }
 
@@ -312,6 +422,14 @@ function chooseEvent(ci){
     }
   }
   S.eventIndex++;
+  if(inTut() && S.tutStep===5){
+    S.tutStep=6;
+    S.eventIndex=S.eventsQueue.length;
+    S.actStep='social';
+    save();
+    renderAct();
+    return;
+  }
   if(S.eventIndex>=S.eventsQueue.length){
     S.actStep='social';
     renderAct();
@@ -322,6 +440,7 @@ function chooseEvent(ci){
 }
 
 function endSeason(){
+  if(inTut()){ toast('先跟着教程走完这一步','warn'); return; }
   // 结算本季
   S.postTurns++;
   const cur=S.resume[S.resume.length-1];
@@ -556,6 +675,7 @@ function triggerEnding(id){
 /* ---------- UI ---------- */
 function show(scr){
   clearFloats();
+  if(scr!=='#game') hideCoach();
   $$('.scr').forEach(e=>e.classList.remove('on'));
   const el=$(scr); if(el) el.classList.add('on');
 }
@@ -600,7 +720,7 @@ function showBrief(){
         <p>${post().scope} · ${post().rank}</p>
       </div>
     </div>
-    <div class="card">
+    <div class="card" id="tutTask">
       <div class="card-h">本季任务</div>
       <p class="body">${task.text}</p>
     </div>
@@ -609,16 +729,19 @@ function showBrief(){
       <p class="body">${climate().desc}</p>
       <div class="climate-bar"><i style="background:${climate().color};width:100%"></i></div>
     </div>
-    <div class="card dims">
+    <div class="card dims" id="tutInds">
       ${indRow()}
     </div>
-    ${S.turn<=2?`<div class="card tip">先花精力上项目，再处理本季事件。人情往来可做可不做，但会留下痕迹。</div>`:''}
+    ${(!inTut() && S.turn<=2)?`<div class="card tip">先花精力上项目，再处理本季事件。人情往来可做可不做，但会留下痕迹。</div>`:''}
     <button class="btn primary" id="btnStartAct">进入本季政务</button>
   `;
   $('#btnStartAct').onclick=()=>{
+    if(inTut() && S.tutStep===1){ toast('先看完这一步','warn'); return; }
+    if(inTut() && S.tutStep===2){ S.tutStep=3; }
     S.phase='act'; S.actStep='projects'; NSAudio.click(); renderAct(); save();
   };
   setNav('home');
+  if(inTut()) runTutorial();
 }
 
 function bgForPost(){
@@ -659,16 +782,21 @@ function renderAct(){
   show('#game');
   renderHUD();
   setNav('home');
+  if(inTut() && S.tutStep>=7){ showRenqing(); return; }
   if(S.actStep==='projects') renderProjects();
   else if(S.actStep==='events') renderEvent();
   else if(S.actStep==='social') renderSocialHint();
   else renderReady();
+  if(inTut()) runTutorial();
 }
 
 function renderProjects(){
+  let firstId=null;
   const list=NS.PROJECTS.map(p=>{
     const can=S.energy>=p.energy && (p.cost===0||S.budget>=p.cost);
-    return `<button class="proj ${can?'':'off'}" data-id="${p.id}">
+    const fid=(!firstId && can)?'tutProj':'';
+    if(fid) firstId=p.id;
+    return `<button class="proj ${can?'':'off'}" data-id="${p.id}" ${fid?('id="'+fid+'"'):''}>
       <div class="ph"><b>${p.name}</b><span>${p.cost?('财'+p.cost):'回笼'} · 精力${p.energy||0}</span></div>
       <p>${p.desc}</p>
     </button>`;
@@ -679,8 +807,17 @@ function renderProjects(){
     <div class="plist">${list}</div>
     <button class="btn primary" id="btnEv">去处理事件 →</button>
   `;
-  $$('.proj').forEach(b=>b.onclick=()=>{ if(b.classList.contains('off')) return; doProject(b.dataset.id); });
-  $('#btnEv').onclick=()=>{ NSAudio.click(); finishProjects(); };
+  $$('.proj').forEach(b=>b.onclick=()=>{
+    if(b.classList.contains('off')) return;
+    if(inTut() && S.tutStep===3 && b.id!=='tutProj'){ toast('先点高亮的项目','warn'); return; }
+    doProject(b.dataset.id);
+  });
+  $('#btnEv').onclick=()=>{
+    if(inTut() && S.tutStep===3){ toast('先上一个项目','warn'); return; }
+    NSAudio.click();
+    if(inTut() && S.tutStep===4){ S.tutStep=5; save(); }
+    finishProjects();
+  };
 }
 
 function renderEvent(){
@@ -714,9 +851,20 @@ function renderSocialHint(){
     </div>
     <button class="btn primary" id="btnEnd">结束本季并进入考核/窗口</button>
   `;
-  $('#goRen').onclick=()=>{ NSAudio.click(); showRenqing(); };
-  $('#goBan').onclick=()=>{ NSAudio.click(); showBanzhi(); };
-  $('#btnEnd').onclick=()=>{ NSAudio.stamp(); endSeason(); };
+  $('#goRen').onclick=()=>{
+    if(inTut() && S.tutStep<6){ toast('先跟着教程走','warn'); return; }
+    NSAudio.click();
+    if(inTut() && S.tutStep===6){ S.tutStep=7; save(); }
+    showRenqing();
+  };
+  $('#goBan').onclick=()=>{
+    if(inTut()){ toast('先跟着教程走完这一步','warn'); return; }
+    NSAudio.click(); showBanzhi();
+  };
+  $('#btnEnd').onclick=()=>{
+    if(inTut()){ toast('先跟着教程走完这一步','warn'); return; }
+    NSAudio.stamp(); endSeason();
+  };
 }
 
 function renderReady(){ renderSocialHint(); }
@@ -754,10 +902,15 @@ function showRenqing(){
       </div>
     </div>
   `;
-  $$('.npc').forEach(el=>el.onclick=()=>openNpc(el.dataset.id));
+  $$('.npc').forEach(el=>el.onclick=()=>{
+    if(inTut() && S.tutStep===7 && el.dataset.id!=='lu'){ toast('先点陆衡试一次','warn'); return; }
+    openNpc(el.dataset.id);
+  });
   $$('[data-f]').forEach(b=>b.onclick=()=>{
+    if(inTut()){ toast('先跟着教程走完这一步','warn'); return; }
     S.faction=b.dataset.f; NSAudio.click(); toast('站队：'+NS.FACTIONS[S.faction].name); save(); showRenqing();
   });
+  if(inTut()) runTutorial();
 }
 
 function openNpc(id){
@@ -786,9 +939,15 @@ function openNpc(id){
     </div>
   `;
   openSheet();
+  if(inTut() && S.tutStep===7 && id==='lu'){ S.tutStep=8; save(); }
+  if(inTut()) runTutorial();
   $$('#sheet .choice').forEach(b=>b.onclick=()=>{
     const a=+b.dataset.a;
-    if(!a){ closeSheet(); return; }
+    if(!a){
+      if(inTut() && S.tutStep===8){ toast('先试一次拜访或请托','warn'); return; }
+      closeSheet(); return;
+    }
+    if(inTut() && S.tutStep===8 && a===3){ toast('教程里先试低风险或请托','warn'); return; }
     if(S.energy<1 && a>=2){ toast('精力不足','bad'); return; }
     if(a>=2) S.energy=Math.max(0,S.energy-1);
     const r=favorOutcome(id,a);
@@ -796,9 +955,13 @@ function openNpc(id){
     toast(r.success?'有所松动':'未谈拢', r.success?'ok':'bad');
     if(r.backlash) NSAudio.bad(); else NSAudio.ok();
     addLog('与'+n.name+'往来（强度'+a+'）');
-    // 高原则反噬额外文案
     $('#sheet .quote').textContent='「'+r.text+'」';
     renderHUD(); save();
+    if(inTut() && S.tutStep===8){
+      S.tutStep=9; save();
+      setTimeout(()=>{ closeSheet(); showRenqing(); runTutorial(); }, 1000);
+      return;
+    }
     setTimeout(()=>{ closeSheet(); showRenqing(); }, 900);
   });
 }
@@ -1029,14 +1192,24 @@ function bindChrome(){
     NSAudio.resume(); NSAudio.click();
     if(load()){ 
       if(S.ending){ showEnding(); return; }
+      if(inTut() && S.tutStep>=7){ playMoodMusic(); showRenqing(); return; }
       if(S.phase==='window') renderWindow();
       else if(S.phase==='act'){ playMoodMusic(); renderAct(); }
       else showBrief();
     } else showTitle();
   };
-  $('#shade').onclick=closeSheet;
+  $('#shade').onclick=()=>{
+    if(inTut() && (S.tutStep===8||S.tutStep===7)) return;
+    closeSheet();
+  };
   $$('#nav button').forEach(b=>b.onclick=()=>{
     if(!S||S.phase==='end') return;
+    if(inTut()){
+      const k0=b.dataset.nav;
+      if(k0==='ren' && S.tutStep>=6){ NSAudio.click(); showRenqing(); return; }
+      toast('先跟着教程走','warn');
+      return;
+    }
     NSAudio.click();
     const k=b.dataset.nav;
     if(k==='home'){
@@ -1077,7 +1250,8 @@ window.__NS = {
   jumpPost:(p)=>{ S.post=p; },
   forceWindow:()=>{ beginWindow(); },
   chooseEvent, doProject,
-  applyCheat:(fn)=>{ fn(S); save(); }
+  applyCheat:(fn)=>{ fn(S); save(); },
+  runTutorial, skipTut, finishTut, inTut
 };
 
 document.addEventListener('DOMContentLoaded',()=>{
